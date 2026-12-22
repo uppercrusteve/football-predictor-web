@@ -34,6 +34,8 @@ npm start
 npm test
 ```
 
+CI 在 Ubuntu 上用 Node 22 / 24 执行 `FPW_OFFLINE=1 npm test`（项目要求 Node.js >= 22.6；Node 20 不支持直接运行 `.ts` 测试文件）。
+
 ## 环境变量
 
 | 变量 | 说明 | 默认值 |
