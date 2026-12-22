@@ -1,5 +1,8 @@
 # 足球预测 Web 应用（football-predictor-web）
 
+[![CI](https://github.com/uppercrusteve/football-predictor-web/actions/workflows/ci.yml/badge.svg)](https://github.com/uppercrusteve/football-predictor-web/actions/workflows/ci.yml)
+
+
 基于 `football-parlay-engine` 构建的零依赖中文足球预测与分析 Web 应用。后端由 Node.js 原生 TypeScript 类型剥离直接运行，前端使用原生 HTML / CSS / ES Module，无需打包构建或第三方依赖。
 
 ## 功能模块
