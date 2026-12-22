@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>足球预测 — 赛程预测 · 串关 · 赔率 · 回测</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">⚽</span>
+        <div>
+          <h1>足球预测</h1>
+          <p class="subtitle">时间衰减 Poisson / Dixon-Coles · 自研 Elo · 市场融合</p>
+        </div>
+      </div>
+      <div id="status-badge" class="status-badge loading">
+        <span class="dot"></span>
+        <span id="status-text">模型加载中…</span>
+      </div>
+    </div>
+
+    <nav class="tabs" aria-label="主功能导航">
+      <button class="tab-btn active" data-tab="fixtures">赛程预测</button>
+      <button class="tab-btn" data-tab="h2h">球队对决</button>
+      <button class="tab-btn" data-tab="parlay">串关推荐</button>
+      <button class="tab-btn" data-tab="odds">赔率换算</button>
+      <button class="tab-btn" data-tab="backtest">模型回测</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- 1. 赛程预测 -->
+    <section id="tab-fixtures" class="tab-panel active">
+      <div class="toolbar card">
+        <div class="field">
+          <label for="fix-date">比赛日期</label>
+          <select id="fix-date"></select>
+        </div>
+        <div class="field">
+          <label for="fix-league">联赛筛选</label>
+          <select id="fix-league"><option value="">全部联赛</option></select>
+        </div>
+        <div class="field">
+          <label for="fix-sort">排序方式</label>
+          <select id="fix-sort">
+            <option value="kickoff">按开球时间</option>
+            <option value="confidence">按置信度（高→低）</option>
+            <option value="homeProb">按主胜概率（高→低）</option>
+          </select>
+        </div>
+        <div class="toolbar-meta" id="fix-meta"></div>
+      </div>
+
+      <div id="fix-notice" class="notice hidden"></div>
+      <div id="fix-grid" class="match-grid"></div>
+      <div id="fix-detail" class="detail-panel card hidden"></div>
+    </section>
+
+    <!-- 2. 球队对决 -->
+    <section id="tab-h2h" class="tab-panel">
+      <div class="card h2h-form">
+        <div class="form-row">
+          <div class="field">
+            <label for="h2h-league">联赛</label>
+            <select id="h2h-league"></select>
+          </div>
+          <div class="field">
+            <label for="h2h-home">主队</label>
+            <select id="h2h-home"></select>
+          </div>
+          <div class="field">
+            <label for="h2h-away">客队</label>
+            <select id="h2h-away"></select>
+          </div>
+        </div>
+        <div class="form-row odds-row">
+          <div class="field">
+            <label for="h2h-oh">主胜赔率（可选）</label>
+            <input id="h2h-oh" type="number" step="0.01" min="1.01" placeholder="如 1.95" />
+          </div>
+          <div class="field">
+            <label for="h2h-od">平局赔率（可选）</label>
+            <input id="h2h-od" type="number" step="0.01" min="1.01" placeholder="如 3.50" />
+          </div>
+          <div class="field">
+            <label for="h2h-oa">客胜赔率（可选）</label>
+            <input id="h2h-oa" type="number" step="0.01" min="1.01" placeholder="如 3.80" />
+          </div>
+          <div class="field action-field">
+            <button id="h2h-submit" class="btn primary">预测对决</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="h2h-result" class="hidden">
+        <div id="h2h-detail" class="card"></div>
+        <div class="h2h-extras">
+          <div id="h2h-form-card" class="card"></div>
+          <div id="h2h-meetings-card" class="card"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 串关推荐 -->
+    <section id="tab-parlay" class="tab-panel">
+      <div class="toolbar card">
+        <div class="field">
+          <label for="parlay-date">比赛日期</label>
+          <select id="parlay-date"></select>
+        </div>
+        <div class="field">
+          <label for="parlay-bankroll">总本金（¥）</label>
+          <input id="parlay-bankroll" type="number" min="10" step="50" value="1000" />
+        </div>
+        <label class="checkbox-field">
+          <input id="parlay-ev" type="checkbox" />
+          <span>只看正期望（EV &gt; 0）</span>
+        </label>
+        <div class="field action-field">
+          <button id="parlay-submit" class="btn primary">生成推荐</button>
+        </div>
+      </div>
+
+      <div id="parlay-notice" class="notice hidden"></div>
+      <div id="parlay-warnings" class="warnings-box hidden"></div>
+      <div id="parlay-plan" class="plan-bar card hidden"></div>
+      <div id="parlay-columns" class="parlay-grid"></div>
+    </section>
+
+    <!-- 4. 赔率换算 -->
+    <section id="tab-odds" class="tab-panel">
+      <div class="odds-tools-grid">
+        <div class="card tool-card">
+          <h3>单一赔率格式互转</h3>
+          <div class="form-row">
+            <div class="field">
+              <label for="odds-val">输入赔率</label>
+              <input id="odds-val" type="text" value="2.5" placeholder="2.5 / 3/2 / +150" />
+            </div>
+            <div class="field">
+              <label for="odds-fmt">格式</label>
+              <select id="odds-fmt">
+                <option value="auto">自动识别</option>
+                <option value="decimal">十进制（欧赔）</option>
+                <option value="fractional">分数赔率（英赔）</option>
+                <option value="american">美式赔率</option>
+                <option value="hongkong">香港盘</option>
+                <option value="malay">马来盘</option>
+                <option value="indonesian">印尼盘</option>
+              </select>
+            </div>
+            <div class="field action-field">
+              <button id="odds-calc" class="btn primary">换算</button>
+            </div>
+          </div>
+          <div id="odds-out" class="tool-output"></div>
+        </div>
+
+        <div class="card tool-card">
+          <h3>盘口去水（反推真实概率）</h3>
+          <div class="form-row">
+            <div class="field">
+              <label for="vig-odds">十进制赔率（逗号分隔）</label>
+              <input id="vig-odds" type="text" value="2,3.5,4" placeholder="如 2,3.5,4" />
+            </div>
+            <div class="field">
+              <label for="vig-method">去水算法</label>
+              <select id="vig-method">
+                <option value="shin">Shin（推荐）</option>
+                <option value="proportional">比例法</option>
+                <option value="power">幂次法</option>
+                <option value="logarithmic">对数法</option>
+              </select>
+            </div>
+            <div class="field action-field">
+              <button id="vig-calc" class="btn primary">去水</button>
+            </div>
+          </div>
+          <div id="vig-out" class="tool-output"></div>
+        </div>
+
+        <div class="card tool-card">
+          <h3>期望收益（EV）与凯利注码</h3>
+          <div class="form-row">
+            <div class="field">
+              <label for="ev-prob">模型胜率（%）</label>
+              <input id="ev-prob" type="number" step="0.1" min="0.1" max="99.9" value="55" />
+            </div>
+            <div class="field">
+              <label for="ev-odds">十进制赔率</label>
+              <input id="ev-odds" type="number" step="0.01" min="1.01" value="2.0" />
+            </div>
+            <div class="field action-field">
+              <button id="ev-calc" class="btn primary">计算</button>
+            </div>
+          </div>
+          <div id="ev-out" class="tool-output"></div>
+        </div>
+
+        <div class="card tool-card">
+          <h3>串关赔率与联合概率计算</h3>
+          <div class="form-row">
+            <div class="field">
+              <label for="parlay-calc-odds">各腿赔率（逗号分隔）</label>
+              <input id="parlay-calc-odds" type="text" value="1.8,2.1,1.65" placeholder="如 1.8,2.1,1.65" />
+            </div>
+            <div class="field">
+              <label for="parlay-calc-probs">各腿胜率 0~1（可选）</label>
+              <input id="parlay-calc-probs" type="text" value="0.58,0.50,0.62" placeholder="如 0.58,0.50,0.62" />
+            </div>
+            <div class="field action-field">
+              <button id="parlay-calc-btn" class="btn primary">计算</button>
+            </div>
+          </div>
+          <div id="parlay-calc-out" class="tool-output"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 模型回测 -->
+    <section id="tab-backtest" class="tab-panel">
+      <div class="toolbar card">
+        <div class="bt-intro">
+          <strong>样本外前推回测</strong>
+          <span class="muted">使用本地捆绑的五大联赛 + 英冠两赛季数据，按比赛日逐日滚动拟合与评估</span>
+        </div>
+        <button id="bt-run" class="btn primary">运行回测</button>
+      </div>
+
+      <div id="bt-loading" class="card hidden">
+        <div class="spinner-row"><span class="spinner"></span><span>正在运行回测，约需 6 秒…</span></div>
+      </div>
+
+      <div id="bt-result" class="hidden">
+        <div id="bt-summary" class="summary-grid"></div>
+        <div class="bt-two-col">
+          <div id="bt-quality" class="card"></div>
+          <div id="bt-calib-chart" class="card"></div>
+        </div>
+        <div id="bt-parlay-table" class="card"></div>
+        <div id="bt-pnl-chart" class="card"></div>
+        <div id="bt-value-legs" class="card"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>模型概率仅为统计估计，不保证盈利；请理性投注，遵守当地法律法规，未成年人不得参与。</p>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
