@@ -14,14 +14,17 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # server/state.ts resolves the sibling engine repository from ../../football-parlay-engine
-  FPW_DATA_DIR: ../football-parlay-engine/data
+  # Both checkouts live inside the workspace as siblings; server/engine.ts resolves ../../football-parlay-engine
+  FPW_DATA_DIR: ${{ github.workspace }}/football-parlay-engine/data
   FPW_OFFLINE: "1"
 
 jobs:
   test:
     name: Node ${{ matrix.node-version }} (offline)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: football-predictor-web
     strategy:
       fail-fast: false
       matrix:
@@ -29,12 +32,14 @@ jobs:
     steps:
       - name: Checkout football-predictor-web
         uses: actions/checkout@v4
+        with:
+          path: football-predictor-web
 
       - name: Checkout public football-parlay-engine (sibling directory)
         uses: actions/checkout@v4
         with:
           repository: uppercrusteve/football-parlay-engine
-          path: ../football-parlay-engine
+          path: football-parlay-engine
 
       - uses: actions/setup-node@v4
         with:
@@ -42,4 +47,3 @@ jobs:
 
       - name: Offline API tests (bundled CSV seasons from engine repo)
         run: npm test
-
